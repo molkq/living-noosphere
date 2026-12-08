@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: noosphere-app
+  template:
+    metadata:
+      labels:
+        app: noosphere-app
+    spec:
+      containers:
+        - name: node-container
+          image: molkq/living-noosphere:v1
+          ports:
+            - containerPort: 80
