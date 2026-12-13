@@ -59,7 +59,7 @@ export default function RegistrationForm() {
     setError(error.code === '23505' ? 'This email is already registered.' : 'Something went wrong, please try again.')
     return
   }
-  navigate('/galaxy')
+  navigate('/welcome')
 }
 
   function renderChecklist(selected: string[], setSelected: (v: string[]) => void) {

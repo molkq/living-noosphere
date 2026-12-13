@@ -10,7 +10,18 @@ type StarRow = {
   branch_name: string | null
   color: string | null
 }
-type LinkRow = { participant_a: string; participant_b: string; type: 'mutual' | 'one_way' | 'shared'; score: number }
+type LinkRow = {
+  participant_a: string
+  participant_b: string
+  type: 'mutual' | 'one_way' | 'shared'
+  score: number
+}
+type InterestRow = {
+  participant_id: string
+  interest_id: string
+  kind: 'share' | 'seek'
+  label: string
+}
 type Vec3 = [number, number, number]
 
 const linkColor = { mutual: '#facc15', one_way: '#22d3ee', shared: '#8b8bff' }
@@ -39,16 +50,20 @@ function position(star: StarRow): Vec3 {
 export default function Galaxy() {
   const [stars, setStars] = useState<StarRow[]>([])
   const [links, setLinks] = useState<LinkRow[]>([])
+  const [interests, setInterests] = useState<InterestRow[]>([])
   const [hovered, setHovered] = useState<StarRow | null>(null)
+  const [selected, setSelected] = useState<StarRow | null>(null)
 
   useEffect(() => {
     async function load() {
-      const [s, c] = await Promise.all([
+      const [s, c, i] = await Promise.all([
         supabase.from('public_stars').select('*'),
         supabase.from('connections').select('participant_a, participant_b, type, score'),
+        supabase.from('public_star_interests').select('*'),
       ])
       if (s.data) setStars(s.data as StarRow[])
       if (c.data) setLinks(c.data as LinkRow[])
+      if (i.data) setInterests(i.data as InterestRow[])
     }
     load()
     const timer = setInterval(load, 5000) // refresh every 5 seconds (real-time comes later)
@@ -63,6 +78,25 @@ export default function Galaxy() {
 
   const branchCount = new Set(stars.map((s) => s.branch_name)).size
 
+  // Data for the profile panel of the selected star
+  const mine = selected ? interests.filter((i) => i.participant_id === selected.id) : []
+  const sharing = mine.filter((i) => i.kind === 'share').map((i) => i.label)
+  const seeking = mine.filter((i) => i.kind === 'seek').map((i) => i.label)
+  const suggestions = selected
+    ? links
+        .filter((l) => l.participant_a === selected.id || l.participant_b === selected.id)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map((l) => ({
+          link: l,
+          star: stars.find(
+            (s) => s.id === (l.participant_a === selected.id ? l.participant_b : l.participant_a),
+          ),
+        }))
+    : []
+  // Only allow real web links (blocks "javascript:..." tricks)
+  const safeLinkedin = !!selected?.linkedin_url && /^https?:\/\//i.test(selected.linkedin_url)
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#05030d' }}>
       <div style={{ position: 'absolute', zIndex: 1, top: 16, left: 16, color: 'white' }}>
@@ -76,6 +110,48 @@ export default function Galaxy() {
           </p>
         )}
       </div>
+
+      {selected && (
+        <div
+          style={{
+            position: 'absolute',
+            zIndex: 2,
+            top: 16,
+            right: 16,
+            width: 300,
+            padding: 16,
+            borderRadius: 16,
+            background: '#120a2ae6',
+            color: 'white',
+            border: '1px solid #ffffff33',
+          }}
+        >
+          <button onClick={() => setSelected(null)} style={{ float: 'right' }}>
+            ✕
+          </button>
+          <h3 style={{ margin: 0, color: selected.color ?? '#fff' }}>{selected.display_name}</h3>
+          <p style={{ margin: '4px 0' }}>{selected.branch_name}</p>
+
+          {safeLinkedin && (
+            <a href={selected.linkedin_url!} target="_blank" rel="noreferrer" style={{ color: '#22d3ee' }}>
+              LinkedIn
+            </a>
+          )}
+
+          <h4 style={{ marginBottom: 4 }}>I can share</h4>
+          <p style={{ margin: 0 }}>{sharing.join(', ') || '—'}</p>
+          <h4 style={{ marginBottom: 4 }}>Looking for</h4>
+          <p style={{ margin: 0 }}>{seeking.join(', ') || '—'}</p>
+
+          <h4 style={{ marginBottom: 4 }}>Suggested connections</h4>
+          {suggestions.length === 0 && <p style={{ margin: 0 }}>—</p>}
+          {suggestions.map(({ link, star }) => (
+            <p key={link.participant_a + link.participant_b} style={{ margin: '2px 0' }}>
+              {star?.display_name ?? 'Anonymous star'} · {link.type.replace('_', '-')}
+            </p>
+          ))}
+        </div>
+      )}
 
       <Canvas camera={{ position: [0, 0, 34], fov: 60 }}>
         <Stars radius={100} depth={50} count={3000} factor={4} fade speed={1} />
@@ -102,13 +178,14 @@ export default function Galaxy() {
             position={positions.get(s.id)}
             onPointerOver={() => setHovered(s)}
             onPointerOut={() => setHovered(null)}
+            onClick={() => setSelected(s)}
           >
             <sphereGeometry args={[0.35, 16, 16]} />
             <meshBasicMaterial color={s.color ?? '#9ca3af'} toneMapped={false} />
           </mesh>
         ))}
 
-        <OrbitControls autoRotate autoRotateSpeed={0.5} enableDamping />
+        <OrbitControls autoRotate={!selected} autoRotateSpeed={0.5} enableDamping />
       </Canvas>
     </div>
   )
