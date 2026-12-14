@@ -1,7 +1,8 @@
-import { useNavigate } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { interestCatalog } from '../data/interests'
 import { supabase } from '../lib/supabase'
+
 const OTHER = 'Other'
 const INDEPENDENT = 'Independent (no student branch)'
 
@@ -38,29 +39,31 @@ export default function RegistrationForm() {
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: FormEvent) {
-  e.preventDefault()
-  setError('')
-  setLoading(true)
+    e.preventDefault()
+    setError('')
+    setLoading(true)
 
-  const { error } = await supabase.rpc('register_participant', {
-    p_name: name,
-    p_email: email,
-    p_linkedin: linkedin,
-    p_branch: branch,
-    p_branch_other: branch === OTHER ? otherBranch : '',
-    p_share: canShare,
-    p_seek: lookingFor,
-    p_public: publicProfile,
-    p_email_consent: emailConsent,
-  })
-  console.log('REGISTER ERROR:', error)
-  setLoading(false)
-  if (error) {
-    setError(error.code === '23505' ? 'This email is already registered.' : 'Something went wrong, please try again.')
-    return
+    const { error } = await supabase.rpc('register_participant', {
+      p_name: name,
+      p_email: email,
+      p_linkedin: linkedin,
+      p_branch: branch,
+      p_branch_other: branch === OTHER ? otherBranch : '',
+      p_share: canShare,
+      p_seek: lookingFor,
+      p_public: publicProfile,
+      p_email_consent: emailConsent,
+    })
+
+    setLoading(false)
+    if (error) {
+      if (error.code === '23505') setError('This email is already registered.')
+      else if (error.code === 'P0001') setError(error.message)
+      else setError('Something went wrong, please try again.')
+      return
+    }
+    navigate('/welcome')
   }
-  navigate('/welcome')
-}
 
   function renderChecklist(selected: string[], setSelected: (v: string[]) => void) {
     return interestCatalog.map((cat) => (
@@ -84,9 +87,9 @@ export default function RegistrationForm() {
     <form className="register" onSubmit={handleSubmit}>
       <h1>Join the Noosphere</h1>
 
-      <input required placeholder="Display name" value={name} onChange={(e) => setName(e.target.value)} />
-      <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input required type="url" placeholder="LinkedIn URL" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} />
+      <input required maxLength={80} placeholder="Display name" value={name} onChange={(e) => setName(e.target.value)} />
+      <input required type="email" maxLength={254} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input required type="url" maxLength={300} placeholder="LinkedIn URL (https://...)" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} />
 
       <select required value={branch} onChange={(e) => setBranch(e.target.value)}>
         <option value="" disabled>Select your IEEE Student Branch</option>
@@ -98,6 +101,7 @@ export default function RegistrationForm() {
       {branch === OTHER && (
         <input
           required
+          maxLength={80}
           placeholder="Write your Student Branch / community"
           value={otherBranch}
           onChange={(e) => setOtherBranch(e.target.value)}
@@ -110,18 +114,24 @@ export default function RegistrationForm() {
       <h2>I'm looking for</h2>
       {renderChecklist(lookingFor, setLookingFor)}
 
+      <p style={{ margin: '8px 0 0', fontSize: '0.9rem', opacity: 0.85 }}>
+        <strong>What will others see?</strong> If you tick the first box, your name, branch, LinkedIn link
+        and selected interests appear on the galaxy. If you don't, you appear as an anonymous star.
+        Your email is never shown publicly.
+      </p>
+
       <label className="consent">
         <input type="checkbox" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} />
         Show my profile publicly on the galaxy
       </label>
       <label className="consent">
         <input type="checkbox" checked={emailConsent} onChange={(e) => setEmailConsent(e.target.checked)} />
-        Send me a post-event email
+        Send me one email after the event
       </label>
 
-      {error && <p style={{ color: '#fb7185' }}>{error}</p>}
+      {error && <p style={{ color: '#fb7185', margin: 0 }}>{error}</p>}
       <button type="submit" disabled={loading}>
-       {loading ? 'Creating your star...' : 'Become a star'}
+        {loading ? 'Creating your star...' : 'Become a star'}
       </button>
     </form>
   )
