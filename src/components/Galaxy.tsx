@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Stars, Line } from '@react-three/drei'
+import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from '../lib/supabase'
 
 type StarRow = {
@@ -9,6 +10,7 @@ type StarRow = {
   linkedin_url: string | null
   branch_name: string | null
   color: string | null
+  created_at: string
 }
 type LinkRow = {
   participant_a: string
@@ -61,12 +63,13 @@ export default function Galaxy() {
         supabase.from('connections').select('participant_a, participant_b, type, score'),
         supabase.from('public_star_interests').select('*'),
       ])
+      // Only replace the data when the request worked, so a network blip never empties the screen
       if (s.data) setStars(s.data as StarRow[])
       if (c.data) setLinks(c.data as LinkRow[])
       if (i.data) setInterests(i.data as InterestRow[])
     }
     load()
-    const timer = setInterval(load, 5000) // refresh every 5 seconds (real-time comes later)
+    const timer = setInterval(load, 5000) // refresh every 5 seconds
     return () => clearInterval(timer)
   }, [])
 
@@ -77,6 +80,8 @@ export default function Galaxy() {
   }, [stars])
 
   const branchCount = new Set(stars.map((s) => s.branch_name)).size
+  const lastHour = stars.filter((s) => Date.now() - new Date(s.created_at).getTime() < 3600000).length
+  const joinUrl = window.location.origin + '/'
 
   // Data for the profile panel of the selected star
   const mine = selected ? interests.filter((i) => i.participant_id === selected.id) : []
@@ -104,11 +109,28 @@ export default function Galaxy() {
         <p style={{ margin: '6px 0' }}>
           {stars.length} minds · {branchCount} communities · {links.length} connections
         </p>
+        <p style={{ margin: '0 0 6px', opacity: 0.8 }}>{lastHour} joined in the last hour</p>
         {hovered && (
           <p style={{ margin: 0, color: hovered.color ?? '#fff' }}>
             {hovered.display_name} {hovered.branch_name ? `· ${hovered.branch_name}` : ''}
           </p>
         )}
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          zIndex: 1,
+          bottom: 16,
+          left: 16,
+          color: 'white',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ background: 'white', padding: 8, borderRadius: 12, display: 'inline-block' }}>
+          <QRCodeSVG value={joinUrl} size={130} fgColor="#05030d" bgColor="#ffffff" />
+        </div>
+        <p style={{ margin: '6px 0 0', fontWeight: 600 }}>Scan to become a star</p>
       </div>
 
       {selected && (
