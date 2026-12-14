@@ -105,9 +105,11 @@ export default function Galaxy() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#05030d' }}>
       <div style={{ position: 'absolute', zIndex: 1, top: 16, left: 16, color: 'white' }}>
-        <h2 style={{ margin: 0 }}>The Living Noosphere</h2>
+        <h2 className="brand-title" style={{ margin: 0, fontSize: '2rem' }}>
+          Living the Noosphere
+        </h2>
         <p style={{ margin: '6px 0' }}>
-          {stars.length} minds · {branchCount} communities · {links.length} connections
+          {`${stars.length} mind${stars.length === 1 ? '' : 's'} · ${branchCount} student branch${branchCount === 1 ? '' : 'es'} · ${links.length} connection${links.length === 1 ? '' : 's'}`}
         </p>
         <p style={{ margin: '0 0 6px', opacity: 0.8 }}>{lastHour} joined in the last hour</p>
         {hovered && (
