@@ -48,13 +48,21 @@ function position(star: StarRow): Vec3 {
     (rand(b + 2) - 0.5) * 28 + (rand(s + 5) - 0.5) * 6,
   ]
 }
+function getMe(): string | null {
+  try {
+    return localStorage.getItem('noosphere_me')
+  } catch {
+    return null
+  }
+}
 
-export default function Galaxy() {
+export default function Galaxy({ mode }: { mode: 'screen' | 'me' }) {
   const [stars, setStars] = useState<StarRow[]>([])
   const [links, setLinks] = useState<LinkRow[]>([])
   const [interests, setInterests] = useState<InterestRow[]>([])
   const [hovered, setHovered] = useState<StarRow | null>(null)
   const [selected, setSelected] = useState<StarRow | null>(null)
+  const me = mode === 'me' ? getMe() : null
 
   useEffect(() => {
     async function load() {
@@ -82,6 +90,7 @@ export default function Galaxy() {
   const branchCount = new Set(stars.map((s) => s.branch_name)).size
   const lastHour = stars.filter((s) => Date.now() - new Date(s.created_at).getTime() < 3600000).length
   const joinUrl = window.location.origin + '/'
+  const myStarVisible = !!me && stars.some((s) => s.id === me)
 
   // Data for the profile panel of the selected star
   const mine = selected ? interests.filter((i) => i.participant_id === selected.id) : []
@@ -112,6 +121,9 @@ export default function Galaxy() {
           {`${stars.length} mind${stars.length === 1 ? '' : 's'} · ${branchCount} student branch${branchCount === 1 ? '' : 'es'} · ${links.length} connection${links.length === 1 ? '' : 's'}`}
         </p>
         <p style={{ margin: '0 0 6px', opacity: 0.8 }}>{lastHour} joined in the last hour</p>
+        {myStarVisible && (
+          <p style={{ margin: '0 0 6px', color: '#fde68a' }}>✨ Your star is the one with the halo</p>
+        )}
         {hovered && (
           <p style={{ margin: 0, color: hovered.color ?? '#fff' }}>
             {hovered.display_name} {hovered.branch_name ? `· ${hovered.branch_name}` : ''}
@@ -119,21 +131,23 @@ export default function Galaxy() {
         )}
       </div>
 
-      <div
-        style={{
-          position: 'absolute',
-          zIndex: 1,
-          bottom: 16,
-          left: 16,
-          color: 'white',
-          textAlign: 'center',
-        }}
-      >
-        <div style={{ background: 'white', padding: 8, borderRadius: 12, display: 'inline-block' }}>
-          <QRCodeSVG value={joinUrl} size={130} fgColor="#05030d" bgColor="#ffffff" />
+      {mode === 'screen' && (
+        <div
+          style={{
+            position: 'absolute',
+            zIndex: 1,
+            bottom: 16,
+            left: 16,
+            color: 'white',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ background: 'white', padding: 8, borderRadius: 12, display: 'inline-block' }}>
+            <QRCodeSVG value={joinUrl} size={130} fgColor="#05030d" bgColor="#ffffff" />
+          </div>
+          <p style={{ margin: '6px 0 0', fontWeight: 600 }}>Scan to become a star</p>
         </div>
-        <p style={{ margin: '6px 0 0', fontWeight: 600 }}>Scan to become a star</p>
-      </div>
+      )}
 
       {selected && (
         <div
@@ -143,6 +157,7 @@ export default function Galaxy() {
             top: 16,
             right: 16,
             width: 300,
+            maxWidth: 'calc(100vw - 32px)',
             padding: 16,
             borderRadius: 16,
             background: '#120a2ae6',
@@ -196,18 +211,28 @@ export default function Galaxy() {
           )
         })}
 
-        {stars.map((s) => (
-          <mesh
-            key={s.id}
-            position={positions.get(s.id)}
-            onPointerOver={() => setHovered(s)}
-            onPointerOut={() => setHovered(null)}
-            onClick={() => setSelected(s)}
-          >
-            <sphereGeometry args={[0.35, 16, 16]} />
-            <meshBasicMaterial color={s.color ?? '#9ca3af'} toneMapped={false} />
-          </mesh>
-        ))}
+        {stars.map((s) => {
+          const isMe = s.id === me
+          return (
+            <group key={s.id}>
+              <mesh
+                position={positions.get(s.id)}
+                onPointerOver={() => setHovered(s)}
+                onPointerOut={() => setHovered(null)}
+                onClick={() => setSelected(s)}
+              >
+                <sphereGeometry args={[isMe ? 0.6 : 0.35, 16, 16]} />
+                <meshBasicMaterial color={s.color ?? '#9ca3af'} toneMapped={false} />
+              </mesh>
+              {isMe && (
+                <mesh position={positions.get(s.id)}>
+                  <sphereGeometry args={[1.2, 24, 24]} />
+                  <meshBasicMaterial color="#ffffff" transparent opacity={0.18} depthWrite={false} />
+                </mesh>
+              )}
+            </group>
+          )
+        })}
 
         <OrbitControls autoRotate={!selected} autoRotateSpeed={0.5} enableDamping />
       </Canvas>

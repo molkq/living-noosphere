@@ -8,12 +8,15 @@ export default function Welcome() {
       <p className="lead">Another mind has joined our universe.</p>
 
       <div className="welcome-card">
-        Look at the big screen: your star is appearing now, and lines will connect you to people who
-        share or look for the skills you picked.
+        Your star is appearing on the big screen, and lines will connect you to people who share or
+        look for the skills you picked.
       </div>
 
-      <Link to="/galaxy" className="welcome-btn">
+      <Link to="/explore" className="welcome-btn">
         Explore the galaxy
+      </Link>
+      <Link to="/matches" className="welcome-btn welcome-btn--ghost">
+        See my matches
       </Link>
 
       <p className="welcome-quote">

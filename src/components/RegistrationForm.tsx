@@ -43,8 +43,7 @@ export default function RegistrationForm() {
     setError('')
     setLoading(true)
 
-    const { error } = await supabase.rpc('register_participant', {
-      p_name: name,
+const { data, error } = await supabase.rpc('register_participant', {      p_name: name,
       p_email: email,
       p_linkedin: linkedin,
       p_branch: branch,
@@ -62,6 +61,7 @@ export default function RegistrationForm() {
       else setError('Something went wrong, please try again.')
       return
     }
+    try { if (data) localStorage.setItem('noosphere_me', String(data)) } catch { /* ignore */ }
     navigate('/welcome')
   }
 
